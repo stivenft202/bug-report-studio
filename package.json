@@ -14,5 +14,5 @@
     "start": "electron .",
     "test": "node --check src/main.js && node --check src/exporter.js && node --check src/preload.js && node --check src/renderer/app.js"
   },
-  "version": "0.1.2"
+  "version": "0.1.3"
 }
