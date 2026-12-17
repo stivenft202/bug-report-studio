@@ -426,28 +426,52 @@ ipcMain.handle('update:install', async (event, payload) => {
 
   const appDir = path.dirname(process.execPath);
   const exeName = path.basename(process.execPath);
-  const scriptPath = path.join(tempDir, 'actualizar.ps1');
+  const scriptPath = path.join(tempDir, 'actualizar.cmd');
   const extractDir = path.join(tempDir, 'extracted');
-  const script = `
-$ErrorActionPreference = 'Stop'
-$pidToWait = ${process.pid}
-while (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 300 }
-New-Item -ItemType Directory -Force -Path '${extractDir.replace(/'/g, "''")}' | Out-Null
-Expand-Archive -LiteralPath '${zipPath.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force
-$exe = Get-ChildItem -LiteralPath '${extractDir.replace(/'/g, "''")}' -Recurse -Filter '${exeName.replace(/'/g, "''")}' | Select-Object -First 1
-if (-not $exe) { throw 'No se encontró el ejecutable en la actualización.' }
-$sourceDir = $exe.Directory.FullName
-robocopy $sourceDir '${appDir.replace(/'/g, "''")}' /E /R:5 /W:1 /NFL /NDL /NJH /NJS | Out-Null
-Start-Process -FilePath (Join-Path '${appDir.replace(/'/g, "''")}' '${exeName.replace(/'/g, "''")}')
-`;
+  const logPath = path.join(app.getPath('temp'), 'bug-report-studio-update.log');
+  const q = (value) => String(value).replace(/"/g, '');
+  const script = [
+    '@echo off',
+    'setlocal EnableExtensions',
+    `set "ZIP=${q(zipPath)}"`,
+    `set "EXTRACT=${q(extractDir)}"`,
+    `set "APPDIR=${q(appDir)}"`,
+    `set "EXENAME=${q(exeName)}"`,
+    `set "LOG=${q(logPath)}"`,
+    'echo [%date% %time%] Iniciando actualizacion >> "%LOG%"',
+    'set /a TRIES=0',
+    ':waitloop',
+    'tasklist /FI "IMAGENAME eq %EXENAME%" 2>nul | find /I "%EXENAME%" >nul',
+    'if errorlevel 1 goto closed',
+    'set /a TRIES+=1',
+    'if %TRIES% GEQ 90 goto closed',
+    'timeout /t 1 /nobreak >nul',
+    'goto waitloop',
+    ':closed',
+    'echo [%date% %time%] App cerrada, extrayendo >> "%LOG%"',
+    'if not exist "%EXTRACT%" mkdir "%EXTRACT%"',
+    'tar -xf "%ZIP%" -C "%EXTRACT%" >> "%LOG%" 2>&1',
+    'if errorlevel 1 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Expand-Archive -LiteralPath $env:ZIP -DestinationPath $env:EXTRACT -Force" >> "%LOG%" 2>&1',
+    'set "SRC="',
+    'for /r "%EXTRACT%" %%F in (%EXENAME%) do if not defined SRC set "SRC=%%~dpF"',
+    'if not defined SRC goto reopen',
+    'echo [%date% %time%] Copiando desde %SRC% >> "%LOG%"',
+    'robocopy "%SRC%." "%APPDIR%" /E /R:10 /W:1 /NFL /NDL /NJH /NJS >> "%LOG%" 2>&1',
+    'echo [%date% %time%] Robocopy termino con codigo %errorlevel% >> "%LOG%"',
+    ':reopen',
+    'echo [%date% %time%] Reabriendo la app >> "%LOG%"',
+    'start "" "%APPDIR%\\%EXENAME%"',
+    'endlocal',
+    ''
+  ].join('\r\n');
   await fs.writeFile(scriptPath, script, 'utf8');
   event.sender.send('update:progress', { message: 'Instalando y reiniciando…' });
-  const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
+  const child = spawn('cmd.exe', ['/c', scriptPath], {
     detached: true,
     stdio: 'ignore',
     windowsHide: true
   });
   child.unref();
-  setTimeout(() => app.quit(), 350);
+  setTimeout(() => app.quit(), 800);
   return { ok: true };
 });
