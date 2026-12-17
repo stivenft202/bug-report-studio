@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src https://api.github.com https://www.googleapis.com https://oauth2.googleapis.com https://openidconnect.googleapis.com">
+  <title>Bug Report Studio</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="aurora aurora-a"></div>
+  <div class="aurora aurora-b"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
+      <div>
+        <h1>Bug Report Studio</h1>
+        <p data-i18n="subtitle">Reportes visuales listos para tu agente de Muse</p>
+      </div>
+      <span id="versionBadge" class="version-badge">v0.1.0</span>
+      <span id="dirtyBadge" class="dirty-badge hidden" data-i18n="unsaved">Sin guardar</span>
+    </div>
+
+    <nav class="top-actions" aria-label="Acciones principales">
+      <button id="openBtn" class="btn ghost" type="button">↥ <span data-i18n="open">Abrir</span></button>
+      <button id="saveBtn" class="btn primary" type="button">▣ <span data-i18n="save">Guardar</span></button>
+      <button id="exportBtn" class="btn ghost" type="button">⇩ <span data-i18n="export">Exportar carpeta</span></button>
+      <button id="driveBtn" class="btn drive" type="button">☁ <span>Google Drive</span></button>
+      <button id="updateBtn" class="btn ghost icon-btn" type="button" title="Actualizaciones / Updates">⟳</button>
+      <button id="themeBtn" class="btn ghost icon-btn" type="button" title="Tema / Theme">☀</button>
+      <button id="langBtn" class="btn ghost lang-btn" type="button">EN</button>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <aside class="panel report-panel">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow" data-i18n="report">Reporte</span>
+          <h2 data-i18n="reportInfo">Información general</h2>
+        </div>
+        <span id="savedAtBadge" class="date-badge">—</span>
+      </div>
+
+      <label class="field">
+        <span data-i18n="reportTitle">Título del reporte</span>
+        <input id="reportTitle" type="text" autocomplete="off" data-i18n-placeholder="reportTitlePlaceholder" placeholder="Ej.: Bugs del nivel 3 — build 0.8.2">
+      </label>
+
+      <label class="field grow">
+        <span data-i18n="generalText">Texto general para todo el reporte</span>
+        <textarea id="generalText" rows="7" data-i18n-placeholder="generalPlaceholder" placeholder="Contexto, versión del juego, pasos generales, qué debe revisar primero el agente…"></textarea>
+      </label>
+
+      <section id="pasteZone" class="paste-zone" tabindex="0" aria-label="Pegar imagen">
+        <div class="paste-icon">Ctrl+V</div>
+        <h3 data-i18n="pasteTitle">Pega una captura aquí</h3>
+        <p data-i18n="pasteHelp">Usa Ctrl+V en cualquier parte de la app, arrastra imágenes o elige archivos. Cada imagen creará un bug editable.</p>
+        <button id="chooseImagesBtn" class="btn soft" type="button" data-i18n="chooseImages">Elegir imágenes</button>
+        <input id="imageInput" type="file" accept="image/*" multiple hidden>
+      </section>
+
+      <div class="stats">
+        <div><strong id="statTotal">0</strong><span data-i18n="bugs">bugs</span></div>
+        <div><strong id="statHigh">0</strong><span data-i18n="high">alta</span></div>
+        <div><strong id="statSelected">0</strong><span data-i18n="selected">seleccionados</span></div>
+      </div>
+
+      <p class="privacy-note" data-i18n="privacy">El reporte solo se guarda cuando pulsas Guardar. Nada se sube sin tu confirmación.</p>
+    </aside>
+
+    <section class="panel bugs-panel">
+      <div class="bugs-toolbar">
+        <div>
+          <span class="eyebrow" data-i18n="attentionOrder">Orden de atención</span>
+          <h2 data-i18n="bugsTitle">Bugs del reporte</h2>
+        </div>
+        <div class="toolbar-actions">
+          <div class="segmented" role="group" aria-label="Vista">
+            <button id="listViewBtn" class="active" type="button">☰ <span data-i18n="rows">Filas</span></button>
+            <button id="gridViewBtn" type="button">▦ <span data-i18n="grid">Grilla</span></button>
+          </div>
+          <button id="selectAllBtn" class="btn small ghost" type="button" data-i18n="selectAll">Seleccionar todo</button>
+          <button id="selectNoneBtn" class="btn small ghost" type="button" data-i18n="selectNone">Ninguno</button>
+          <button id="deleteSelectedBtn" class="btn small danger" type="button" disabled>🗑 <span data-i18n="deleteSelected">Eliminar seleccionados</span></button>
+        </div>
+      </div>
+
+      <div id="emptyState" class="empty-state">
+        <div class="empty-art" aria-hidden="true"><span>!</span></div>
+        <h3 data-i18n="emptyTitle">Todavía no hay bugs</h3>
+        <p data-i18n="emptyHelp">Copia una captura del juego y pégala con Ctrl+V. Se abrirá enseguida para describirla, marcarla y darle prioridad.</p>
+      </div>
+
+      <div id="bugsContainer" class="bugs-container list-view"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Editor de imagen / mini formulario del bug -->
+  <div id="editorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+    <section class="modal editor-modal">
+      <header class="modal-header">
+        <div>
+          <span class="eyebrow" data-i18n="bugEditor">Editor del bug</span>
+          <h2 id="editorTitle" data-i18n="annotateTitle">Marca el problema en la imagen</h2>
+        </div>
+        <button class="icon-close" data-close="editorModal" type="button" aria-label="Cerrar">×</button>
+      </header>
+
+      <div class="editor-layout">
+        <div class="canvas-column">
+          <div class="editor-tools">
+            <div class="tool-group" id="toolGroup">
+              <button type="button" data-tool="brush" class="tool active" title="Pincel / Brush">✎</button>
+              <button type="button" data-tool="arrow" class="tool" title="Flecha / Arrow">➜</button>
+              <button type="button" data-tool="circle" class="tool" title="Círculo / Circle">○</button>
+              <button type="button" data-tool="text" class="tool" title="Texto / Text">T</button>
+              <button type="button" data-tool="eraser" class="tool" title="Borrador / Eraser">⌫</button>
+              <button type="button" data-tool="crop" class="tool" title="Recortar / Crop">⌗</button>
+            </div>
+            <label class="mini-field color-field">
+              <span data-i18n="color">Color</span>
+              <input id="brushColor" type="color" value="#ff3860">
+            </label>
+            <label class="mini-field range-field">
+              <span><span data-i18n="thickness">Grosor</span> <b id="brushSizeValue">6</b></span>
+              <input id="brushSize" type="range" min="1" max="40" value="6">
+            </label>
+            <label class="mini-field range-field">
+              <span><span data-i18n="textSize">Texto</span> <b id="textSizeValue">34</b></span>
+              <input id="textSize" type="range" min="14" max="90" value="34">
+            </label>
+            <div class="tool-group">
+              <button id="undoBtn" type="button" class="tool" title="Deshacer / Undo">↶</button>
+              <button id="redoBtn" type="button" class="tool" title="Rehacer / Redo">↷</button>
+              <button id="clearAnnotationsBtn" type="button" class="tool" title="Limpiar marcas / Clear marks">⌧</button>
+            </div>
+          </div>
+
+          <div id="canvasStage" class="canvas-stage">
+            <canvas id="baseCanvas"></canvas>
+            <canvas id="annotationCanvas"></canvas>
+            <div id="textOverlay"></div>
+            <div id="cropBox" class="crop-box hidden"></div>
+          </div>
+          <p class="editor-hint" data-i18n="editorHint">Con la herramienta T, haz clic sobre la imagen para escribir. Después puedes arrastrar el texto o hacer doble clic para editarlo.</p>
+        </div>
+
+        <aside class="bug-form">
+          <label class="field">
+            <span data-i18n="bugTitle">Título corto del bug</span>
+            <input id="editorBugTitle" type="text" data-i18n-placeholder="bugTitlePlaceholder" placeholder="Ej.: El personaje atraviesa la pared">
+          </label>
+          <label class="field grow">
+            <span data-i18n="bugDescription">Descripción específica</span>
+            <textarea id="editorBugDescription" rows="8" data-i18n-placeholder="bugDescriptionPlaceholder" placeholder="Qué pasa, cómo reproducirlo y qué debería ocurrir…"></textarea>
+          </label>
+          <div class="field">
+            <span data-i18n="priority">Prioridad</span>
+            <div id="editorPriority" class="priority-picker">
+              <button type="button" data-priority="alta" class="priority alta">● <span data-i18n="highCap">Alta</span></button>
+              <button type="button" data-priority="media" class="priority media active">● <span data-i18n="mediumCap">Media</span></button>
+              <button type="button" data-priority="baja" class="priority baja">● <span data-i18n="lowCap">Baja</span></button>
+            </div>
+          </div>
+          <label class="field">
+            <span data-i18n="status">Estado</span>
+            <select id="editorBugStatus">
+              <option value="nuevo" data-i18n="statusNew">Nuevo</option>
+              <option value="revision" data-i18n="statusReview">En revisión</option>
+              <option value="corregido" data-i18n="statusFixed">Corregido</option>
+              <option value="descartado" data-i18n="statusDiscarded">Descartado</option>
+            </select>
+          </label>
+          <button id="applyCropBtn" class="btn soft hidden" type="button" data-i18n="applyCrop">Aplicar recorte seleccionado</button>
+        </aside>
+      </div>
+
+      <footer class="modal-footer">
+        <button class="btn ghost" data-close="editorModal" type="button" data-i18n="cancel">Cancelar</button>
+        <button id="applyEditorBtn" class="btn primary" type="button" data-i18n="saveBug">Guardar bug</button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Confirmación final de guardado -->
+  <div id="saveModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <section class="modal small-modal">
+      <header class="modal-header">
+        <div>
+          <span class="eyebrow" data-i18n="finalConfirmation">Confirmación final</span>
+          <h2 data-i18n="saveReportTitle">Guardar reporte completo</h2>
+        </div>
+        <button class="icon-close" data-close="saveModal" type="button" aria-label="Cerrar">×</button>
+      </header>
+      <label class="field">
+        <span data-i18n="reportTitle">Título del reporte</span>
+        <input id="confirmTitle" type="text">
+      </label>
+      <div class="confirm-grid">
+        <div><span data-i18n="dateTime">Fecha y hora</span><strong id="confirmDate">—</strong></div>
+        <div><span data-i18n="bugs">bugs</span><strong id="confirmCount">0</strong></div>
+      </div>
+      <p class="modal-note" data-i18n="saveNote">La fecha y la hora, con minutos y segundos, se registrarán al confirmar. Todavía puedes editar el título.</p>
+      <footer class="modal-footer">
+        <button class="btn ghost" data-close="saveModal" type="button" data-i18n="keepEditing">Seguir editando</button>
+        <button id="confirmSaveBtn" class="btn primary" type="button" data-i18n="confirmSave">Confirmar y guardar</button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Google Drive -->
+  <div id="driveModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <section class="modal medium-modal">
+      <header class="modal-header">
+        <div>
+          <span class="eyebrow">Google Drive</span>
+          <h2 data-i18n="driveTitle">Subir carpeta del reporte</h2>
+        </div>
+        <button class="icon-close" data-close="driveModal" type="button" aria-label="Cerrar">×</button>
+      </header>
+
+      <div id="driveStatus" class="status-card">—</div>
+
+      <details id="driveConfigDetails" class="config-details">
+        <summary data-i18n="driveConfig">Configuración de conexión de Google</summary>
+        <p data-i18n="driveConfigHelp">Google exige registrar la app una sola vez. Pega aquí el Client ID y el Client Secret de tipo “Aplicación de escritorio”. Quedan guardados localmente y cifrados cuando Windows lo permite.</p>
+        <label class="field"><span>Client ID</span><input id="driveClientId" type="text" autocomplete="off" placeholder="1234567890-abc.apps.googleusercontent.com"></label>
+        <label class="field"><span>Client Secret</span><input id="driveClientSecret" type="password" autocomplete="off" placeholder="GOCSPX-…"></label>
+        <div class="inline-actions">
+          <button id="saveDriveConfigBtn" class="btn soft" type="button" data-i18n="saveConfig">Guardar configuración</button>
+          <button id="googleConsoleBtn" class="btn ghost" type="button" data-i18n="openGoogleConsole">Abrir Google Cloud Console</button>
+        </div>
+      </details>
+
+      <div class="inline-actions">
+        <button id="connectDriveBtn" class="btn drive" type="button" data-i18n="connectAccount">Conectar y elegir cuenta</button>
+        <button id="disconnectDriveBtn" class="btn ghost hidden" type="button" data-i18n="disconnect">Desconectar</button>
+        <button id="refreshFoldersBtn" class="btn ghost hidden" type="button" data-i18n="refreshFolders">Actualizar carpetas</button>
+      </div>
+
+      <label class="field">
+        <span data-i18n="existingFolder">Carpeta destino ya creada</span>
+        <select id="driveParentSelect">
+          <option value="" data-i18n="driveRoot">Mi unidad (raíz)</option>
+        </select>
+      </label>
+      <label class="field">
+        <span data-i18n="newFolder">O crear una carpeta destino nueva</span>
+        <input id="driveNewParent" type="text" data-i18n-placeholder="newFolderPlaceholder" placeholder="Ej.: Reportes de bugs — Mi juego">
+      </label>
+      <p class="modal-note" data-i18n="driveUploadNote">Dentro se creará la carpeta del reporte con reporte.md, reporte.json y las imágenes numeradas.</p>
+      <div id="driveResult" class="result-box hidden"></div>
+
+      <footer class="modal-footer">
+        <button class="btn ghost" data-close="driveModal" type="button" data-i18n="close">Cerrar</button>
+        <button id="uploadDriveBtn" class="btn primary" type="button" data-i18n="uploadToDrive">Subir a Drive</button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Actualizaciones -->
+  <div id="updateModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <section class="modal medium-modal">
+      <header class="modal-header">
+        <div>
+          <span class="eyebrow">GitHub</span>
+          <h2 data-i18n="updateTitle">Actualizar Bug Report Studio</h2>
+        </div>
+        <button class="icon-close" data-close="updateModal" type="button" aria-label="Cerrar">×</button>
+      </header>
+      <label class="field">
+        <span data-i18n="githubRepo">Repositorio de GitHub</span>
+        <input id="githubRepo" type="text" autocomplete="off" placeholder="usuario/bug-report-studio">
+      </label>
+      <div id="updateStatus" class="status-card" data-i18n="updateHelp">La app buscará la última release. Si hay una versión nueva, la descargará, se cerrará, la instalará y volverá a abrirse sola.</div>
+      <footer class="modal-footer">
+        <button class="btn ghost" data-close="updateModal" type="button" data-i18n="close">Cerrar</button>
+        <button id="checkUpdateBtn" class="btn soft" type="button" data-i18n="checkUpdate">Buscar actualización</button>
+        <button id="installUpdateBtn" class="btn primary hidden" type="button" data-i18n="installUpdate">Actualizar e instalar</button>
+      </footer>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
