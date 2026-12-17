@@ -427,6 +427,7 @@ ipcMain.handle('update:install', async (event, payload) => {
   const appDir = path.dirname(process.execPath);
   const exeName = path.basename(process.execPath);
   const scriptPath = path.join(tempDir, 'actualizar.cmd');
+  const launcherPath = path.join(tempDir, 'actualizar.vbs');
   const extractDir = path.join(tempDir, 'extracted');
   const logPath = path.join(app.getPath('temp'), 'bug-report-studio-update.log');
   const q = (value) => String(value).replace(/"/g, '');
@@ -439,14 +440,7 @@ ipcMain.handle('update:install', async (event, payload) => {
     `set "EXENAME=${q(exeName)}"`,
     `set "LOG=${q(logPath)}"`,
     'echo [%date% %time%] Iniciando actualizacion >> "%LOG%"',
-    'set /a TRIES=0',
-    ':waitloop',
-    'tasklist /FI "IMAGENAME eq %EXENAME%" 2>nul | find /I "%EXENAME%" >nul',
-    'if errorlevel 1 goto closed',
-    'set /a TRIES+=1',
-    'if %TRIES% GEQ 90 goto closed',
-    'timeout /t 1 /nobreak >nul',
-    'goto waitloop',
+    'ping -n 6 127.0.0.1 >nul',
     ':closed',
     'echo [%date% %time%] App cerrada, extrayendo >> "%LOG%"',
     'if not exist "%EXTRACT%" mkdir "%EXTRACT%"',
@@ -465,8 +459,10 @@ ipcMain.handle('update:install', async (event, payload) => {
     ''
   ].join('\r\n');
   await fs.writeFile(scriptPath, script, 'utf8');
+  const launcher = 'CreateObject("WScript.Shell").Run "cmd.exe /c ""' + scriptPath + '""", 0, False\r\n';
+  await fs.writeFile(launcherPath, launcher, 'utf8');
   event.sender.send('update:progress', { message: 'Instalando y reiniciando…' });
-  const child = spawn('cmd.exe', ['/c', scriptPath], {
+  const child = spawn('wscript.exe', [launcherPath], {
     detached: true,
     stdio: 'ignore',
     windowsHide: true
