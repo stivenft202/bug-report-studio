@@ -1,7 +1,7 @@
 const translations = {
   es: {
     subtitle: 'Reportes visuales listos para tu agente de Muse ✨', unsaved: 'Sin guardar', open: 'Abrir', save: 'Guardar',
-    export: 'Exportar carpeta', report: 'Reporte', reportInfo: 'Información general', reportTitle: 'Título del reporte',
+    export: 'Exportar carpeta', updates: 'ACTUALIZACIONES', report: 'Reporte', reportInfo: 'Información general', reportTitle: 'Título del reporte',
     reportTitlePlaceholder: 'Ej.: Bugs del nivel 3 — build 0.8.2', generalText: 'Texto general para todo el reporte',
     generalPlaceholder: 'Contexto, versión del juego, pasos generales, qué debe revisar primero el agente…',
     pasteTitle: 'Pega una captura aquí', pasteHelp: 'Usa Ctrl+V en cualquier parte de la app, arrastra imágenes o elige archivos. Cada imagen creará un bug editable.',
@@ -49,7 +49,7 @@ const translations = {
   },
   en: {
     subtitle: 'Visual bug reports ready for your Muse agent ✨', unsaved: 'Unsaved', open: 'Open', save: 'Save',
-    export: 'Export folder', report: 'Report', reportInfo: 'General information', reportTitle: 'Report title',
+    export: 'Export folder', updates: 'UPDATES', report: 'Report', reportInfo: 'General information', reportTitle: 'Report title',
     reportTitlePlaceholder: 'E.g.: Level 3 bugs — build 0.8.2', generalText: 'General notes for the whole report',
     generalPlaceholder: 'Context, game version, general steps, what the agent should check first…',
     pasteTitle: 'Paste a screenshot here', pasteHelp: 'Use Ctrl+V anywhere in the app, drag images, or choose files. Each image creates an editable bug.',
