@@ -593,3 +593,10 @@ html[data-theme="light"] .priority.baja.active { color: #047857; }
   .bugs-container { overflow: visible; }
   .editor-layout { grid-template-columns: 1fr; }
 }
+
+.paste-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.bug-thumb .replace-image { right: auto; left: 10px; bottom: 10px; }
+.empty-state .btn { margin-top: 14px; }
+.btn.small.primary { background: linear-gradient(135deg, #7c5cff, #e14eca); color: #fff; border-color: transparent; }
+.bug-thumb button { font-size: 12px; padding: 7px 9px; max-width: 48%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.paste-actions .btn.primary, .empty-state .btn.primary { background: linear-gradient(135deg, #7c5cff, #e14eca); color: #fff; border-color: transparent; }

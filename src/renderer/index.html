@@ -20,7 +20,7 @@
         <h1>Bug Report Studio</h1>
         <p data-i18n="subtitle">Reportes visuales listos para tu agente de Muse</p>
       </div>
-      <span id="versionBadge" class="version-badge">v0.1.0</span>
+      <span id="versionBadge" class="version-badge">v0.1.1</span>
       <span id="dirtyBadge" class="dirty-badge hidden" data-i18n="unsaved">Sin guardar</span>
     </div>
 
@@ -59,8 +59,12 @@
         <div class="paste-icon">Ctrl+V</div>
         <h3 data-i18n="pasteTitle">Pega una captura aquí</h3>
         <p data-i18n="pasteHelp">Usa Ctrl+V en cualquier parte de la app, arrastra imágenes o elige archivos. Cada imagen creará un bug editable.</p>
-        <button id="chooseImagesBtn" class="btn soft" type="button" data-i18n="chooseImages">Elegir imágenes</button>
+        <div class="paste-actions">
+          <button id="newBugBtn" class="btn primary" type="button">＋ <span data-i18n="newBug">Nuevo bug</span></button>
+          <button id="chooseImagesBtn" class="btn soft" type="button" data-i18n="chooseImages">Elegir imágenes</button>
+        </div>
         <input id="imageInput" type="file" accept="image/*" multiple hidden>
+        <input id="replaceImageInput" type="file" accept="image/*" hidden>
       </section>
 
       <div class="stats">
@@ -83,6 +87,7 @@
             <button id="listViewBtn" class="active" type="button">☰ <span data-i18n="rows">Filas</span></button>
             <button id="gridViewBtn" type="button">▦ <span data-i18n="grid">Grilla</span></button>
           </div>
+          <button id="newBugToolbarBtn" class="btn small primary" type="button">＋ <span data-i18n="newBug">Nuevo bug</span></button>
           <button id="selectAllBtn" class="btn small ghost" type="button" data-i18n="selectAll">Seleccionar todo</button>
           <button id="selectNoneBtn" class="btn small ghost" type="button" data-i18n="selectNone">Ninguno</button>
           <button id="deleteSelectedBtn" class="btn small danger" type="button" disabled>🗑 <span data-i18n="deleteSelected">Eliminar seleccionados</span></button>
@@ -93,6 +98,7 @@
         <div class="empty-art" aria-hidden="true"><span>!</span></div>
         <h3 data-i18n="emptyTitle">Todavía no hay bugs</h3>
         <p data-i18n="emptyHelp">Copia una captura del juego y pégala con Ctrl+V. Se abrirá enseguida para describirla, marcarla y darle prioridad.</p>
+        <button id="emptyNewBugBtn" class="btn primary" type="button">＋ <span data-i18n="newBugNoImage">Crear bug sin captura</span></button>
       </div>
 
       <div id="bugsContainer" class="bugs-container list-view"></div>

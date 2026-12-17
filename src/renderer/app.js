@@ -5,7 +5,7 @@ const translations = {
     reportTitlePlaceholder: 'Ej.: Bugs del nivel 3 — build 0.8.2', generalText: 'Texto general para todo el reporte',
     generalPlaceholder: 'Contexto, versión del juego, pasos generales, qué debe revisar primero el agente…',
     pasteTitle: 'Pega una captura aquí', pasteHelp: 'Usa Ctrl+V en cualquier parte de la app, arrastra imágenes o elige archivos. Cada imagen creará un bug editable.',
-    chooseImages: 'Elegir imágenes', bugs: 'bugs', high: 'alta', selected: 'seleccionados',
+    chooseImages: 'Elegir imágenes', newBug: 'Nuevo bug', newBugNoImage: 'Crear bug sin captura', addScreenshot: '＋ Añadir captura', changeScreenshot: 'Cambiar captura', bugs: 'bugs', high: 'alta', selected: 'seleccionados',
     privacy: 'El reporte solo se guarda cuando pulsas Guardar. Nada se sube sin tu confirmación.',
     attentionOrder: 'Orden de atención', bugsTitle: 'Bugs del reporte', rows: 'Filas', grid: 'Grilla',
     selectAll: 'Seleccionar todo', selectNone: 'Ninguno', deleteSelected: 'Eliminar seleccionados',
@@ -33,9 +33,9 @@ const translations = {
     checkUpdate: 'Buscar actualización', installUpdate: 'Actualizar e instalar',
     editImage: '✎ Editar imagen', bugTitleCard: 'Título del bug', descriptionCard: 'Descripción específica del bug',
     moveUp: 'Subir', moveDown: 'Bajar', delete: 'Eliminar',
-    needTitle: 'Escribe primero el título del reporte.', needBug: 'Agrega al menos un bug pegando una captura.',
+    needTitle: 'Escribe primero el título del reporte.', needBug: 'Agrega al menos un bug.',
     saved: 'Reporte guardado correctamente.', saveCanceled: 'Guardado cancelado. Tu reporte sigue en pantalla.',
-    opened: 'Reporte abierto correctamente.', exported: 'Carpeta exportada: ', bugAdded: 'Bug agregado. Descríbelo y marca la imagen.',
+    opened: 'Reporte abierto correctamente.', exported: 'Carpeta exportada: ', bugAdded: 'Bug agregado. Descríbelo y marca la imagen.', bugAddedNoImage: 'Bug creado. Escribe el título y la descripción; puedes añadir la captura después.', screenshotAdded: 'Captura añadida al bug.',
     bugsAdded: 'bugs agregados.', deleted: 'Bug eliminado.', deletedMany: 'bugs eliminados.',
     confirmDelete: '¿Eliminar este bug?', confirmDeleteMany: '¿Eliminar los bugs seleccionados?',
     driveNotConfigured: 'Falta configurar Google: abre “Configuración de conexión” y guarda tu Client ID y Client Secret.',
@@ -53,7 +53,7 @@ const translations = {
     reportTitlePlaceholder: 'E.g.: Level 3 bugs — build 0.8.2', generalText: 'General notes for the whole report',
     generalPlaceholder: 'Context, game version, general steps, what the agent should check first…',
     pasteTitle: 'Paste a screenshot here', pasteHelp: 'Use Ctrl+V anywhere in the app, drag images, or choose files. Each image creates an editable bug.',
-    chooseImages: 'Choose images', bugs: 'bugs', high: 'high', selected: 'selected',
+    chooseImages: 'Choose images', newBug: 'New bug', newBugNoImage: 'Create bug without screenshot', addScreenshot: '＋ Add screenshot', changeScreenshot: 'Change screenshot', bugs: 'bugs', high: 'high', selected: 'selected',
     privacy: 'The report is saved only when you press Save. Nothing is uploaded without your confirmation.',
     attentionOrder: 'Attention order', bugsTitle: 'Report bugs', rows: 'Rows', grid: 'Grid',
     selectAll: 'Select all', selectNone: 'None', deleteSelected: 'Delete selected',
@@ -83,7 +83,7 @@ const translations = {
     moveUp: 'Move up', moveDown: 'Move down', delete: 'Delete',
     needTitle: 'Enter the report title first.', needBug: 'Add at least one bug by pasting a screenshot.',
     saved: 'Report saved successfully.', saveCanceled: 'Save canceled. Your report is still on screen.',
-    opened: 'Report opened successfully.', exported: 'Folder exported: ', bugAdded: 'Bug added. Describe it and annotate the image.',
+    opened: 'Report opened successfully.', exported: 'Folder exported: ', bugAdded: 'Bug added. Describe it and annotate the image.', bugAddedNoImage: 'Bug created. Write the title and description; you can add the screenshot later.', screenshotAdded: 'Screenshot added to the bug.',
     bugsAdded: 'bugs added.', deleted: 'Bug deleted.', deletedMany: 'bugs deleted.',
     confirmDelete: 'Delete this bug?', confirmDeleteMany: 'Delete the selected bugs?',
     driveNotConfigured: 'Google is not configured yet: open “Google connection settings” and save your Client ID and Client Secret.',
@@ -218,6 +218,7 @@ function renderBugs() {
       <div class="bug-thumb">
         <img src="${bug.imageDataUrl}" alt="Bug ${index + 1}">
         <span class="priority-ribbon ${bug.priority}">${priorityText(bug.priority)}</span>
+        <button type="button" class="replace-image">${bug.isPlaceholder ? t('addScreenshot') : t('changeScreenshot')}</button>
         <button type="button" class="edit-image">${t('editImage')}</button>
       </div>
       <div class="bug-main">
@@ -258,6 +259,7 @@ function renderBugs() {
       button.addEventListener('click', () => { bug.priority = button.dataset.priority; markDirty(); renderBugs(); });
     });
     card.querySelector('.edit-image').addEventListener('click', () => openEditor(bug.id));
+    card.querySelector('.replace-image').addEventListener('click', () => { replaceTargetId = bug.id; $('replaceImageInput').click(); });
     card.querySelector('.bug-thumb img').addEventListener('dblclick', () => openEditor(bug.id));
     card.querySelector('.move-up').addEventListener('click', () => moveBug(bug.id, -1));
     card.querySelector('.move-down').addEventListener('click', () => moveBug(bug.id, 1));
@@ -279,7 +281,7 @@ function moveBug(id, direction) {
   renderBugs();
 }
 
-function createBug(imageDataUrl) {
+function createBug(imageDataUrl, isPlaceholder = false) {
   const bug = {
     id: uid(),
     title: '',
@@ -291,13 +293,43 @@ function createBug(imageDataUrl) {
     originalImageDataUrl: imageDataUrl,
     baseImageDataUrl: imageDataUrl,
     imageDataUrl,
-    annotations: []
+    annotations: [],
+    isPlaceholder
   };
   report.bugs.push(bug);
   markDirty();
   renderBugs();
   return bug;
 }
+
+function placeholderImage() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1280; canvas.height = 720;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createLinearGradient(0, 0, 1280, 720);
+  gradient.addColorStop(0, '#1b2140'); gradient.addColorStop(1, '#3b2a63');
+  ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1280, 720);
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 4; ctx.setLineDash([18, 14]);
+  ctx.strokeRect(48, 48, 1184, 624); ctx.setLineDash([]);
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+  ctx.font = '800 64px system-ui, sans-serif';
+  ctx.fillText(lang === 'en' ? 'No screenshot yet' : 'Sin captura todavía', 640, 345);
+  ctx.font = '500 34px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.78)';
+  ctx.fillText(lang === 'en' ? 'Use “Add screenshot” on this bug' : 'Usa “Añadir captura” en este bug', 640, 405);
+  return canvas.toDataURL('image/png');
+}
+
+function addEmptyBug() {
+  const bug = createBug(placeholderImage(), true);
+  toast(t('bugAddedNoImage'), 'success');
+  requestAnimationFrame(() => {
+    const card = document.querySelector(`.bug-card[data-id="${bug.id}"]`);
+    card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card?.querySelector('.bug-title')?.focus();
+  });
+}
+
+let replaceTargetId = null;
 
 function fileToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -349,6 +381,22 @@ document.addEventListener('drop', async (event) => {
 });
 
 $('chooseImagesBtn').addEventListener('click', () => $('imageInput').click());
+['newBugBtn', 'newBugToolbarBtn', 'emptyNewBugBtn'].forEach((id) => $(id).addEventListener('click', addEmptyBug));
+$('replaceImageInput').addEventListener('change', async (event) => {
+  const file = [...event.target.files].find((f) => f.type.startsWith('image/'));
+  const bug = report.bugs.find((b) => b.id === replaceTargetId);
+  event.target.value = '';
+  replaceTargetId = null;
+  if (!file || !bug) return;
+  const dataUrl = await fileToDataUrl(file);
+  bug.sourceImageDataUrl = dataUrl;
+  bug.originalImageDataUrl = dataUrl;
+  bug.baseImageDataUrl = dataUrl;
+  bug.imageDataUrl = dataUrl;
+  bug.annotations = [];
+  bug.isPlaceholder = false;
+  markDirty(); renderBugs(); toast(t('screenshotAdded'), 'success');
+});
 $('imageInput').addEventListener('change', async (event) => {
   await addImageFiles(event.target.files);
   event.target.value = '';
