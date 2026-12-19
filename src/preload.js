@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('bugStudio', {
   getInfo: () => ipcRenderer.invoke('app:get-info'),
+  focusWindow: () => ipcRenderer.invoke('app:focus'),
   saveReport: (payload) => ipcRenderer.invoke('report:save', payload),
   openReport: () => ipcRenderer.invoke('report:open'),
   exportReport: (payload) => ipcRenderer.invoke('report:export', payload),
