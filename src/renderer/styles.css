@@ -389,6 +389,7 @@ html[data-theme="light"] .priority.baja.active { color: #047857; }
 .card-actions .delete-one { color: #ff8fa5; }
 
 .toast {
+  pointer-events: none;
   position: fixed;
   left: 50%; bottom: 26px;
   transform: translateX(-50%);
