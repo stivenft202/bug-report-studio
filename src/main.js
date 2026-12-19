@@ -183,6 +183,16 @@ function createWindow() {
       sandbox: true
     }
   });
+  // En Windows, tras un diálogo nativo o al volver desde otra app, la ventana
+  // puede verse activa pero la página queda sin teclado. Al recuperar el foco
+  // de la ventana se lo devolvemos también al contenido web.
+  mainWindow.on('focus', () => {
+    setImmediate(() => {
+      if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+        mainWindow.webContents.focus();
+      }
+    });
+  });
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//i.test(url)) shell.openExternal(url);
@@ -194,6 +204,18 @@ app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
+});
+
+function restoreKeyboardFocus() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+  if (!mainWindow.webContents.isDestroyed()) mainWindow.webContents.focus();
+}
+
+ipcMain.handle('app:focus', async () => {
+  restoreKeyboardFocus();
+  return true;
 });
 
 ipcMain.handle('app:get-info', async () => ({
@@ -216,6 +238,7 @@ ipcMain.handle('report:save', async (_event, payload) => {
     defaultPath: path.join(app.getPath('documents'), suggested),
     filters: [{ name: 'Bug Report Studio', extensions: ['bugreport.json', 'json'] }]
   });
+  restoreKeyboardFocus();
   if (result.canceled || !result.filePath) return { canceled: true };
   await fs.writeFile(result.filePath, JSON.stringify(payload.report, null, 2), 'utf8');
   return { canceled: false, filePath: result.filePath };
@@ -227,6 +250,7 @@ ipcMain.handle('report:open', async () => {
     properties: ['openFile'],
     filters: [{ name: 'Bug Report Studio', extensions: ['bugreport.json', 'json'] }]
   });
+  restoreKeyboardFocus();
   if (result.canceled || !result.filePaths[0]) return { canceled: true };
   const report = JSON.parse(await fs.readFile(result.filePaths[0], 'utf8'));
   return { canceled: false, filePath: result.filePaths[0], report };
@@ -237,6 +261,7 @@ ipcMain.handle('report:export', async (_event, payload) => {
     title: 'Elegir dónde crear la carpeta / Choose export location',
     properties: ['openDirectory', 'createDirectory']
   });
+  restoreKeyboardFocus();
   if (result.canceled || !result.filePaths[0]) return { canceled: true };
   const exported = await writeExportFolder(result.filePaths[0], payload.folderName, payload.report);
   return { canceled: false, ...exported };
