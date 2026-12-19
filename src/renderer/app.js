@@ -1,6 +1,6 @@
 const translations = {
   es: {
-    subtitle: 'Reportes visuales listos para tu agente de Muse 🚀', unsaved: 'Sin guardar', open: 'Abrir', save: 'Guardar',
+    subtitle: 'Reportes visuales listos para tu agente de Muse ✨', unsaved: 'Sin guardar', open: 'Abrir', save: 'Guardar',
     export: 'Exportar carpeta', updates: 'ACTUALIZACIONES', report: 'Reporte', reportInfo: 'Información general', reportTitle: 'Título del reporte',
     reportTitlePlaceholder: 'Ej.: Bugs del nivel 3 — build 0.8.2', generalText: 'Texto general para todo el reporte',
     generalPlaceholder: 'Contexto, versión del juego, pasos generales, qué debe revisar primero el agente…',
@@ -48,7 +48,7 @@ const translations = {
     textPrompt: 'Escribe el texto sobre la imagen', imageOnly: 'Pega o arrastra una imagen válida.'
   },
   en: {
-    subtitle: 'Visual bug reports ready for your Muse agent 🚀', unsaved: 'Unsaved', open: 'Open', save: 'Save',
+    subtitle: 'Visual bug reports ready for your Muse agent ✨', unsaved: 'Unsaved', open: 'Open', save: 'Save',
     export: 'Export folder', updates: 'UPDATES', report: 'Report', reportInfo: 'General information', reportTitle: 'Report title',
     reportTitlePlaceholder: 'E.g.: Level 3 bugs — build 0.8.2', generalText: 'General notes for the whole report',
     generalPlaceholder: 'Context, game version, general steps, what the agent should check first…',
@@ -109,6 +109,50 @@ let selected = new Set();
 let latestUpdate = null;
 
 let report = freshReport();
+
+/* En Windows/Electron la ventana puede quedar visible y activa pero sin
+   teclado tras un diálogo nativo o al volver desde otra aplicación. Al tocar
+   un campo editable pedimos al proceso principal que devuelva el foco al
+   contenido web; el foco del campo y el cursor se conservan. */
+let focusReclaimTimer = null;
+function reclaimKeyboardFocus() {
+  if (!api?.focusWindow) return;
+  clearTimeout(focusReclaimTimer);
+  focusReclaimTimer = setTimeout(() => { api.focusWindow().catch(() => {}); }, 0);
+}
+window.addEventListener('focus', reclaimKeyboardFocus);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) reclaimKeyboardFocus();
+});
+document.addEventListener('pointerdown', (event) => {
+  if (event.target.closest?.('input, textarea, select, [contenteditable="true"]')) reclaimKeyboardFocus();
+}, true);
+document.addEventListener('change', (event) => {
+  // Selects y selector de color usan controles nativos en Windows.
+  if (event.target.matches?.('select, input[type="color"], input[type="file"]')) reclaimKeyboardFocus();
+}, true);
+
+/* Confirmación dentro de la app. El confirm() nativo puede dejar toda la
+   ventana sin escritura en Windows hasta cambiar de app y volver. */
+let confirmResolver = null;
+function confirmAction(message) {
+  return new Promise((resolve) => {
+    if (confirmResolver) confirmResolver(false);
+    confirmResolver = resolve;
+    $('confirmMessage').textContent = message;
+    $('confirmNoBtn').textContent = t('cancel');
+    $('confirmYesBtn').textContent = t('delete');
+    openModal('confirmModal');
+    setTimeout(() => $('confirmNoBtn').focus(), 30);
+  });
+}
+function settleConfirm(value) {
+  closeModal('confirmModal');
+  const resolve = confirmResolver;
+  confirmResolver = null;
+  reclaimKeyboardFocus();
+  if (resolve) resolve(value);
+}
 
 function freshReport() {
   return {
@@ -197,6 +241,15 @@ function statusOptions(current) {
 
 function renderBugs() {
   const container = $('bugsContainer');
+  const scrollTop = container.scrollTop;
+  const active = document.activeElement;
+  const activeCard = active?.closest?.('.bug-card');
+  const focusState = activeCard && active.matches('.bug-title, .bug-description') ? {
+    bugId: activeCard.dataset.id,
+    selector: active.classList.contains('bug-title') ? '.bug-title' : '.bug-description',
+    start: active.selectionStart,
+    end: active.selectionEnd
+  } : null;
   container.className = 'bugs-container ' + (view === 'grid' ? 'grid-view' : 'list-view');
   $('listViewBtn').classList.toggle('active', view === 'list');
   $('gridViewBtn').classList.toggle('active', view === 'grid');
@@ -263,13 +316,23 @@ function renderBugs() {
     card.querySelector('.bug-thumb img').addEventListener('dblclick', () => openEditor(bug.id));
     card.querySelector('.move-up').addEventListener('click', () => moveBug(bug.id, -1));
     card.querySelector('.move-down').addEventListener('click', () => moveBug(bug.id, 1));
-    card.querySelector('.delete-one').addEventListener('click', () => {
-      if (!confirm(t('confirmDelete'))) return;
+    card.querySelector('.delete-one').addEventListener('click', async () => {
+      if (!(await confirmAction(t('confirmDelete')))) return;
       report.bugs = report.bugs.filter((b) => b.id !== bug.id);
       selected.delete(bug.id);
       markDirty(); renderBugs(); toast(t('deleted'), 'success');
     });
   });
+
+  container.scrollTop = scrollTop;
+  if (focusState) {
+    const field = container.querySelector(`.bug-card[data-id="${focusState.bugId}"] ${focusState.selector}`);
+    if (field) {
+      field.focus({ preventScroll: true });
+      try { field.setSelectionRange(focusState.start, focusState.end); } catch {}
+      container.scrollTop = scrollTop;
+    }
+  }
 }
 
 function moveBug(id, direction) {
@@ -341,6 +404,7 @@ function fileToDataUrl(file) {
 }
 
 async function addImageFiles(files) {
+  syncEditorDraft();
   const images = [...files].filter((file) => file.type.startsWith('image/'));
   if (!images.length) { toast(t('imageOnly'), 'error'); return; }
   let firstBug = null;
@@ -357,6 +421,11 @@ async function addImageFiles(files) {
 }
 
 document.addEventListener('paste', async (event) => {
+  // Si estás escribiendo y el portapapeles trae texto, ese Ctrl+V es para el
+  // campo, aunque Windows también incluya una imagen en el portapapeles.
+  const target = event.target;
+  const pastedText = event.clipboardData?.getData('text/plain') || '';
+  if (pastedText && target.closest?.('input, textarea, [contenteditable="true"]')) return;
   const files = [...(event.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
   const items = [...(event.clipboardData?.items || [])]
     .filter((item) => item.type.startsWith('image/'))
@@ -372,7 +441,7 @@ document.addEventListener('paste', async (event) => {
   event.preventDefault();
   $('pasteZone').classList.add('dragging');
 }));
-['dragleave', 'drop'].forEach((name) => document.addEventListener(name, (event) => {
+['dragleave', 'drop', 'dragend'].forEach((name) => document.addEventListener(name, (event) => {
   event.preventDefault();
   $('pasteZone').classList.remove('dragging');
 }));
@@ -407,8 +476,8 @@ $('listViewBtn').addEventListener('click', () => { view = 'list'; renderBugs(); 
 $('gridViewBtn').addEventListener('click', () => { view = 'grid'; renderBugs(); });
 $('selectAllBtn').addEventListener('click', () => { selected = new Set(report.bugs.map((b) => b.id)); renderBugs(); });
 $('selectNoneBtn').addEventListener('click', () => { selected.clear(); renderBugs(); });
-$('deleteSelectedBtn').addEventListener('click', () => {
-  if (!selected.size || !confirm(t('confirmDeleteMany'))) return;
+$('deleteSelectedBtn').addEventListener('click', async () => {
+  if (!selected.size || !(await confirmAction(t('confirmDeleteMany')))) return;
   const count = selected.size;
   report.bugs = report.bugs.filter((b) => !selected.has(b.id));
   selected.clear();
@@ -418,7 +487,13 @@ $('themeBtn').addEventListener('click', () => { theme = theme === 'dark' ? 'ligh
 $('langBtn').addEventListener('click', () => { lang = lang === 'es' ? 'en' : 'es'; applyLanguage(); });
 
 function openModal(id) { $(id).classList.remove('hidden'); }
-function closeModal(id) { $(id).classList.add('hidden'); }
+function closeModal(id) {
+  if (id === 'editorModal') syncEditorDraft();
+  $(id).classList.add('hidden');
+  reclaimKeyboardFocus();
+}
+$('confirmYesBtn').addEventListener('click', () => settleConfirm(true));
+$('confirmNoBtn').addEventListener('click', () => settleConfirm(false));
 document.querySelectorAll('[data-close]').forEach((button) => {
   button.addEventListener('click', () => closeModal(button.dataset.close));
 });
@@ -439,8 +514,23 @@ const editor = {
   cropSelection: null,
   undoStack: [],
   redoStack: [],
-  editingTextId: null
+  editingTextId: null,
+  openSeq: 0
 };
+
+/* El título/descripción de la vista grande se guardan en el bug mientras se
+   escribe, igual que en la vista previa. Así pasar a otro bug y volver nunca
+   pierde el texto ni deja el editor apuntando a un borrador viejo. */
+function syncEditorDraft() {
+  if (!editor.bugId || $('editorModal').classList.contains('hidden')) return;
+  const bug = report.bugs.find((b) => b.id === editor.bugId);
+  if (!bug) return;
+  bug.title = $('editorBugTitle').value;
+  bug.description = $('editorBugDescription').value;
+  bug.status = $('editorBugStatus').value;
+  bug.priority = document.querySelector('#editorPriority .priority.active')?.dataset.priority || bug.priority;
+  markDirty();
+}
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -454,6 +544,8 @@ function loadImage(src) {
 async function openEditor(bugId) {
   const bug = report.bugs.find((b) => b.id === bugId);
   if (!bug) return;
+  syncEditorDraft();
+  const seq = ++editor.openSeq;
   editor.bugId = bugId;
   editor.annotations = structuredClone(bug.annotations || []);
   editor.baseImageDataUrl = bug.baseImageDataUrl || bug.originalImageDataUrl || bug.imageDataUrl;
@@ -468,11 +560,19 @@ async function openEditor(bugId) {
   setTool('brush');
   openModal('editorModal');
   await loadEditorImage();
-  setTimeout(() => $('editorBugTitle').focus(), 80);
+  if (seq !== editor.openSeq || editor.bugId !== bugId) return;
+  reclaimKeyboardFocus();
+  setTimeout(() => {
+    if (seq === editor.openSeq && !$('editorModal').classList.contains('hidden')) $('editorBugTitle').focus();
+  }, 80);
 }
 
 async function loadEditorImage() {
-  editor.image = await loadImage(editor.baseImageDataUrl);
+  const seq = editor.openSeq;
+  const bugId = editor.bugId;
+  const image = await loadImage(editor.baseImageDataUrl);
+  if (seq !== editor.openSeq || bugId !== editor.bugId) return;
+  editor.image = image;
   const maxSide = 1920;
   const scale = Math.min(1, maxSide / Math.max(editor.image.naturalWidth, editor.image.naturalHeight));
   const width = Math.max(1, Math.round(editor.image.naturalWidth * scale));
@@ -638,8 +738,12 @@ function setEditorPriority(priority) {
   });
 }
 document.querySelectorAll('#editorPriority .priority').forEach((button) => {
-  button.addEventListener('click', () => setEditorPriority(button.dataset.priority));
+  button.addEventListener('click', () => { setEditorPriority(button.dataset.priority); syncEditorDraft(); });
 });
+['editorBugTitle', 'editorBugDescription'].forEach((id) => {
+  $(id).addEventListener('input', syncEditorDraft);
+});
+$('editorBugStatus').addEventListener('change', syncEditorDraft);
 
 const annotationCanvas = $('annotationCanvas');
 annotationCanvas.addEventListener('pointerdown', (event) => {
@@ -681,8 +785,15 @@ annotationCanvas.addEventListener('pointermove', (event) => {
   if (editor.drawing.type === 'crop') updateCropBox();
   else drawAnnotations();
 });
-annotationCanvas.addEventListener('pointerup', () => {
+function endDrawing(event, cancelled = false) {
+  try { annotationCanvas.releasePointerCapture(event.pointerId); } catch {}
   if (!editor.drawing) return;
+  if (cancelled) {
+    editor.drawing = null;
+    $('cropBox').classList.add('hidden');
+    drawAnnotations();
+    return;
+  }
   if (editor.drawing.type === 'crop') {
     const { from, to } = editor.drawing;
     const crop = {
@@ -696,7 +807,9 @@ annotationCanvas.addEventListener('pointerup', () => {
   }
   editor.drawing = null;
   drawAnnotations();
-});
+}
+annotationCanvas.addEventListener('pointerup', (event) => endDrawing(event, false));
+annotationCanvas.addEventListener('pointercancel', (event) => endDrawing(event, true));
 
 function updateCropBox() {
   if (!editor.drawing || editor.drawing.type !== 'crop') return;
@@ -772,7 +885,10 @@ function renderTextOverlay() {
       textarea.style.fontSize = Math.max(14, annotation.fontSize * rect.width / 1000) + 'px';
       el.appendChild(textarea);
       setTimeout(() => { textarea.focus(); textarea.select(); }, 30);
+      let finished = false;
       const finish = () => {
+        if (finished) return;
+        finished = true;
         annotation.text = textarea.value.trim();
         if (!annotation.text) editor.annotations = editor.annotations.filter((a) => a.id !== annotation.id);
         editor.editingTextId = null;
@@ -807,9 +923,11 @@ function renderTextOverlay() {
         const up = () => {
           window.removeEventListener('pointermove', move);
           window.removeEventListener('pointerup', up);
+          window.removeEventListener('pointercancel', up);
         };
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
       });
     }
     overlay.appendChild(el);
