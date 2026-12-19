@@ -18,9 +18,9 @@
       </div>
       <div>
         <h1>Bug Report Studio</h1>
-        <p data-i18n="subtitle">Reportes visuales listos para tu agente de Muse 🚀</p>
+        <p data-i18n="subtitle">Reportes visuales listos para tu agente de Muse ✨</p>
       </div>
-      <span id="versionBadge" class="version-badge">v0.1.7</span>
+      <span id="versionBadge" class="version-badge">v0.1.6</span>
       <span id="dirtyBadge" class="dirty-badge hidden" data-i18n="unsaved">Sin guardar</span>
     </div>
 
@@ -289,6 +289,22 @@
         <button class="btn ghost" data-close="updateModal" type="button" data-i18n="close">Cerrar</button>
         <button id="checkUpdateBtn" class="btn soft" type="button" data-i18n="checkUpdate">Buscar actualización</button>
         <button id="installUpdateBtn" class="btn primary hidden" type="button" data-i18n="installUpdate">Actualizar e instalar</button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- Confirmación interna: evita el diálogo nativo que en Windows puede dejar la ventana sin teclado -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirmMessage">
+    <section class="modal small-modal">
+      <header class="modal-header">
+        <div>
+          <span class="eyebrow">Bug Report Studio</span>
+          <h2 id="confirmMessage">¿Eliminar este bug?</h2>
+        </div>
+      </header>
+      <footer class="modal-footer">
+        <button id="confirmNoBtn" class="btn ghost" type="button">Cancelar</button>
+        <button id="confirmYesBtn" class="btn danger" type="button">Eliminar</button>
       </footer>
     </section>
   </div>
